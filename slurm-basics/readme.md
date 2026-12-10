@@ -35,5 +35,5 @@ This project demonstrates the fundamentals of High-Performance Computing (HPC) u
 ```
 
 ### 💡 Challenges Explored
-Resource Limits: Observed Requested node configuration is not available when asking for more GPUs than the node possesses.
-Task Parallelism: Successfully launched multiple instances of the training script using --ntasks=2.
+- Resource Limits: Observed Requested node configuration is not available when asking for more GPUs than the node possesses.
+- Task Parallelism: Successfully launched multiple instances of the training script using --ntasks=2.
