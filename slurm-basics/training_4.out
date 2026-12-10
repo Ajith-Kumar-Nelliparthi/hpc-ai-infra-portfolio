@@ -1,0 +1,14 @@
+Job Started at Thu Dec 10 10:44:43 UTC 2026
+Running on node: Ajithkumar
+____Starting Training Job____
+Node: Ajithkumar
+Job ID: 4
+Allocated GPUs: 0
+Number of CPUs: 2
+Epoch 1/5 | Loss = 0.5000
+Epoch 2/5 | Loss = 0.4000
+Epoch 3/5 | Loss = 0.3000
+Epoch 4/5 | Loss = 0.2000
+Epoch 5/5 | Loss = 0.1000
+Training Complete! Model saved to /shared/models/---
+Job Finished at Thu Dec 10 10:44:53 UTC 2026
