@@ -1,0 +1,9 @@
+# Ignore Slurm output and error logs
+training_*.out
+training_*.err
+docker_training_*.out
+docker_training_*.err
+
+# Ignore Python cache
+__pycache__/
+*.pyc
