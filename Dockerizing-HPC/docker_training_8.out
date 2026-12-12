@@ -1,0 +1,16 @@
+Starting Containerized Job at Sat Dec 12 04:00:53 UTC 2026
+Running on node: Ajithkumar
+____Starting Containerized Training Job____
+Node: c3bb5ab32f66
+Job ID: 8
+Allocated GPUs: 0
+Number of CPUs: N/A
+Task ID: N/A
+Allocated GPUs: 0
+Epoch 1/5 | Loss = 0.5000
+Epoch 2/5 | Loss = 0.4000
+Epoch 3/5 | Loss = 0.3000
+Epoch 4/5 | Loss = 0.2000
+Epoch 5/5 | Loss = 0.1000
+Training Complete! Model saved to /shared/models/---
+Containerized Job Finished at Sat Dec 12 03:58:18 UTC 2026
