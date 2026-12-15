@@ -1,0 +1,17 @@
+apiVersion: slinky.slurm.net/v1beta1
+kind: NodeSet
+metadata:
+  name: debug-nodes
+  namespace: slurm
+spec:
+  clusterName: slurm  # Must match the name of your SlurmCluster
+  replicas: 2
+  template:
+    spec:
+      containers:
+      - name: slurmd
+        image: ghcr.io/slinkyproject/slurmd:26.05
+        resources:
+          requests:
+            cpu: "1"
+            memory: "1Gi"

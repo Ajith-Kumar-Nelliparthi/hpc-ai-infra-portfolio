@@ -1,0 +1,10 @@
+controller:
+  persistence:
+    enabled: false
+
+nodesets:
+  debug: {}
+
+partitions:
+  all:
+    enabled: true
