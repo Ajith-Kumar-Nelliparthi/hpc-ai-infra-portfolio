@@ -1,29 +1,33 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  creationTimestamp: null
-  labels:
-    app: neuroscale-api
   name: neuroscale-api
+  namespace: slurm
 spec:
   replicas: 1
   selector:
     matchLabels:
       app: neuroscale-api
-  strategy: {}
   template:
     metadata:
-      creationTimestamp: null
       labels:
         app: neuroscale-api
     spec:
       containers:
-      - image: neuroscale-api:v2
-        name: neuroscale-api
+      - name: api
+        image: neuroscale-api:v9
         ports:
         - containerPort: 8000
-        resources: {}
-status: {}
+        env:
+        - name: SLURM_REST_URL
+          value: "http://slurm-restapi.slurm.svc.cluster.local:6820"
+        - name: SLURM_REST_VERSION
+          value: "v0.0.44"
+        - name: SLURM_JWT
+          valueFrom:
+            secretKeyRef:
+              name: neuroscale-slurm-jwt
+              key: SLURM_JWT
 ---
 apiVersion: v1
 kind: Service

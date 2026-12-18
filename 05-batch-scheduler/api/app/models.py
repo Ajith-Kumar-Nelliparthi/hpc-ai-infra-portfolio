@@ -12,7 +12,7 @@ class JobState(str, Enum):
 class JobSubmitRequest(BaseModel):
     job_name: str = Field(..., example="my_training_job")
     script: str = Field(..., example="#!/bin/bash\necho Hello from Slurm\nsleep 30")
-    partition: str = "debug"
+    partition: str = "all"
     cpus: int = Field(1, ge=1, le=64)
     memory_mb: int = Field(1024, ge=128)
     gpus: int = Field(0, ge=0, le=8)
