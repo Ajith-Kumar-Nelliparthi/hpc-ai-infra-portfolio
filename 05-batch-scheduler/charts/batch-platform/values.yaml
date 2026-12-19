@@ -1,0 +1,19 @@
+replicaCount: 1
+
+appName: neuroscale-api
+
+image:
+  repository: neuroscale-api
+  tag: v9
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 8000
+  targetPort: 8000
+
+slurm:
+  restUrl: "http://slurm-restapi.slurm.svc.cluster.local:6820"
+  restVersion: "v0.0.44"
+  jwtSecretName: "neuroscale-slurm-jwt"
+  jwtSecretKey: "SLURM_JWT"

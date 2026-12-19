@@ -1,0 +1,6 @@
+apiVersion: v2
+name: batch-platform
+description: Neuroscale cloud-native HPC Batch Scheduler API on slinky/slurm 
+type: application
+version: 0.1.0
+appversion: "v9"
