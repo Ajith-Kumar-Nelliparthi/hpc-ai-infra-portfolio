@@ -1,0 +1,121 @@
+import httpx
+import pytest
+from app.models import JobState
+from app.slurm_client import SlurmClient
+
+
+def test_parse_time_limit_minutes():
+    assert SlurmClient._parse_time_limit_minutes("00:30:00") == 30
+    assert SlurmClient._parse_time_limit_minutes("01:15:00") == 75
+    assert SlurmClient._parse_time_limit_minutes("00:00:30") == 1
+    assert SlurmClient._parse_time_limit_minutes("05:00") == 5
+    assert SlurmClient._parse_time_limit_minutes("10") == 10
+
+
+def test_submit_success_with_gpus(monkeypatch):
+    monkeypatch.setenv("SLURM_REST_URL", "http://slurm-restapi.test:6820")
+    monkeypatch.setenv("SLURM_REST_VERSION", "v0.0.44")
+    monkeypatch.setenv("SLURM_JWT", "jwt-abc")
+
+    captured = {}
+
+    def fake_post(url, json, headers, timeout):
+        captured["url"] = url
+        captured["json"] = json
+        captured["headers"] = headers
+        return httpx.Response(200, json={"job_id": 42, "errors": []})
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+
+    client = SlurmClient()
+    res = client.submit(
+        name="train_resnet",
+        script="#!/bin/bash\npython train.py",
+        partition="all",
+        cpus=4,
+        memory_mb=2048,
+        gpus=2,
+        time_limit="01:00:00",
+    )
+
+    assert res["slurm_job_id"] == "42"
+    assert len(res["job_id"]) == 8
+    assert captured["url"] == "http://slurm-restapi.test:6820/slurm/v0.0.44/job/submit"
+    assert captured["headers"]["X-SLURM-USER-TOKEN"] == "jwt-abc"
+
+    job_spec = captured["json"]["job"]
+    assert job_spec["name"] == "train_resnet"
+    assert job_spec["cpus_per_task"] == 4
+    assert job_spec["memory_per_node"] == {"set": True, "number": 2048}
+    assert job_spec["time_limit"] == {"set": True, "number": 60}
+    assert job_spec["tres_per_node"] == "gres/gpu:2"
+    assert "environment" in job_spec
+
+
+def test_submit_http_error_raises(monkeypatch):
+    monkeypatch.setattr(
+        httpx,
+        "post",
+        lambda *a, **kw: httpx.Response(401, text="Authentication failed"),
+    )
+    client = SlurmClient()
+    with pytest.raises(RuntimeError, match="401"):
+        client.submit("j1", "#!/bin/bash\necho hi", "all", 1, 256, 0, "00:05:00")
+
+
+def test_submit_slurm_errors_field_raises(monkeypatch):
+    monkeypatch.setattr(
+        httpx,
+        "post",
+        lambda *a, **kw: httpx.Response(200, json={"errors": [{"error": "Invalid partition"}]}),
+    )
+    client = SlurmClient()
+    with pytest.raises(RuntimeError, match="Invalid partition"):
+        client.submit("j1", "#!/bin/bash\necho hi", "bad", 1, 256, 0, "00:05:00")
+
+
+@pytest.mark.parametrize(
+    "slurm_state,expected",
+    [
+        (["PENDING"], JobState.PENDING),
+        (["RUNNING"], JobState.RUNNING),
+        (["COMPLETING"], JobState.RUNNING),
+        (["COMPLETED"], JobState.COMPLETED),
+        (["FAILED"], JobState.FAILED),
+        (["CANCELLED"], JobState.FAILED),
+        (["TIMEOUT"], JobState.FAILED),
+        (["WEIRD_STATE"], JobState.UNKNOWN),
+    ],
+)
+def test_get_status_maps_states(monkeypatch, slurm_state, expected):
+    monkeypatch.setattr(
+        httpx,
+        "get",
+        lambda *a, **kw: httpx.Response(
+            200,
+            json={
+                "jobs": [
+                    {
+                        "job_state": slurm_state,
+                        "nodes": "slinky-0",
+                        "state_reason": "None",
+                    }
+                ]
+            },
+        ),
+    )
+    client = SlurmClient()
+    status = client.get_status("7")
+    assert status["state"] == expected
+    assert status["node"] == "slinky-0"
+
+
+def test_get_status_handles_missing_job(monkeypatch):
+    monkeypatch.setattr(
+        httpx,
+        "get",
+        lambda *a, **kw: httpx.Response(404, text="Job not found"),
+    )
+    client = SlurmClient()
+    status = client.get_status("999")
+    assert status["state"] == JobState.UNKNOWN
