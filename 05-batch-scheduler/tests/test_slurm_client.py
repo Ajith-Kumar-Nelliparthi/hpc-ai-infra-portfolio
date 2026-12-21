@@ -119,3 +119,28 @@ def test_get_status_handles_missing_job(monkeypatch):
     client = SlurmClient()
     status = client.get_status("999")
     assert status["state"] == JobState.UNKNOWN
+
+
+def test_token_reloads_dynamically_from_mounted_secret_file(tmp_path, monkeypatch):
+    token_file = tmp_path / "SLURM_JWT"
+    token_file.write_text("token-v1\n", encoding="utf-8")
+
+    monkeypatch.setenv("SLURM_JWT_FILE", str(token_file))
+    monkeypatch.setenv("SLURM_JWT", "stale-env-token")
+
+    seen_tokens = []
+
+    def fake_get(url, headers, timeout):
+        seen_tokens.append(headers["X-SLURM-USER-TOKEN"])
+        return httpx.Response(200, json={"jobs": [{"job_state": ["RUNNING"], "nodes": "slinky-0"}]})
+
+    monkeypatch.setattr(httpx, "get", fake_get)
+
+    client = SlurmClient()
+    client.get_status("1")
+
+    # Simulate Kubernetes updating the projected Secret file on disk
+    token_file.write_text("token-v2\n", encoding="utf-8")
+    client.get_status("1")
+
+    assert seen_tokens == ["token-v1", "token-v2"]

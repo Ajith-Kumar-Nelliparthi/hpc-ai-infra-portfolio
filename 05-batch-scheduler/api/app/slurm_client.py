@@ -1,7 +1,8 @@
 import os
 import uuid
-import httpx
+from pathlib import Path
 from typing import Dict, Any
+import httpx
 from .models import JobState
 
 
@@ -12,13 +13,24 @@ class SlurmClient:
             "http://slurm-restapi.slurm.svc.cluster.local:6820",
         ).rstrip("/")
         self.api_version = os.getenv("SLURM_REST_VERSION", "v0.0.44")
-        self.token = os.getenv("SLURM_JWT", "")
+        self.token_file = os.getenv("SLURM_JWT_FILE", "")
+        self.env_token = os.getenv("SLURM_JWT", "")
         self.username = os.getenv("SLURM_USER", "")
+
+    def _get_token(self) -> str:
+        if self.token_file:
+            path = Path(self.token_file)
+            if path.is_file():
+                token = path.read_text(encoding="utf-8").strip()
+                if token:
+                    return token
+        return self.env_token or os.getenv("SLURM_JWT", "")
 
     def _headers(self) -> Dict[str, str]:
         headers = {"Content-Type": "application/json"}
-        if self.token:
-            headers["X-SLURM-USER-TOKEN"] = self.token
+        token = self._get_token()
+        if token:
+            headers["X-SLURM-USER-TOKEN"] = token
         if self.username:
             headers["X-SLURM-USER-NAME"] = self.username
         return headers

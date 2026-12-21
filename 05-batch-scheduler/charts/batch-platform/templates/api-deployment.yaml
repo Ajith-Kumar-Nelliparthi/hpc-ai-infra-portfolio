@@ -26,11 +26,16 @@ spec:
               value: {{ .Values.slurm.restUrl | quote }}
             - name: SLURM_REST_VERSION
               value: {{ .Values.slurm.restVersion | quote }}
-            - name: SLURM_JWT
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.slurm.jwtSecretName }}
-                  key: {{ .Values.slurm.jwtSecretKey }}
+            - name: SLURM_JWT_FILE
+              value: "/var/run/secrets/slurm/{{ .Values.slurm.jwtSecretKey }}"
+          volumeMounts:
+            - name: slurm-jwt
+              mountPath: /var/run/secrets/slurm
+              readOnly: true
+      volumes:
+        - name: slurm-jwt
+          secret:
+            secretName: {{ .Values.slurm.jwtSecretName }}
 ---
 apiVersion: v1
 kind: Service

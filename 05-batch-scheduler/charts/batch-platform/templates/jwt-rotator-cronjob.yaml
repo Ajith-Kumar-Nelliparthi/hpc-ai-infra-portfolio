@@ -1,0 +1,81 @@
+{{- if .Values.jwtRotator.enabled }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: neuroscale-jwt-rotator
+  namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: neuroscale-jwt-rotator
+  namespace: {{ .Release.Namespace }}
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    resourceNames: [{{ .Values.slurm.controllerPod | quote }}]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["pods/exec"]
+    resourceNames: [{{ .Values.slurm.controllerPod | quote }}]
+    verbs: ["create", "get"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: [{{ .Values.slurm.jwtSecretName | quote }}]
+    verbs: ["get", "update", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: neuroscale-jwt-rotator
+  namespace: {{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: neuroscale-jwt-rotator
+subjects:
+  - kind: ServiceAccount
+    name: neuroscale-jwt-rotator
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: neuroscale-jwt-rotator
+  namespace: {{ .Release.Namespace }}
+spec:
+  schedule: {{ .Values.jwtRotator.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          serviceAccountName: neuroscale-jwt-rotator
+          restartPolicy: OnFailure
+          containers:
+            - name: rotate-jwt
+              image: "{{ .Values.jwtRotator.image.repository }}:{{ .Values.jwtRotator.image.tag }}"
+              imagePullPolicy: {{ .Values.jwtRotator.image.pullPolicy }}
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  set -euo pipefail
+                  NEW_JWT=$(kubectl exec -n {{ .Release.Namespace }} {{ .Values.slurm.controllerPod }} -c {{ .Values.slurm.controllerContainer }} -- \
+                    scontrol token lifespan={{ .Values.jwtRotator.lifespanSeconds }} | sed 's/^SLURM_JWT=//' | tr -d '\r\n')
+                  if [ -z "$NEW_JWT" ]; then
+                    echo "Failed to mint SLURM_JWT" >&2
+                    exit 1
+                  fi
+                  kubectl create secret generic {{ .Values.slurm.jwtSecretName }} \
+                    -n {{ .Release.Namespace }} \
+                    --from-literal={{ .Values.slurm.jwtSecretKey }}="$NEW_JWT" \
+                    --dry-run=client -o yaml | kubectl apply -f -
+                  echo "Rotated {{ .Values.slurm.jwtSecretName }} successfully."
+{{- end }}

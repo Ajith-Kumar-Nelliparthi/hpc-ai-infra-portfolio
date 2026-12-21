@@ -4,7 +4,7 @@ appName: neuroscale-api
 
 image:
   repository: neuroscale-api
-  tag: v9
+  tag: v10
   pullPolicy: IfNotPresent
 
 service:
@@ -17,3 +17,14 @@ slurm:
   restVersion: "v0.0.44"
   jwtSecretName: "neuroscale-slurm-jwt"
   jwtSecretKey: "SLURM_JWT"
+  controllerPod: "slurm-controller-0"
+  controllerContainer: "slurmctld"
+
+jwtRotator:
+  enabled: true
+  schedule: "0 */12 * * *"
+  lifespanSeconds: 86400
+  image:
+    repository: alpine/kubectl
+    tag: "1.34.1"
+    pullPolicy: IfNotPresent
