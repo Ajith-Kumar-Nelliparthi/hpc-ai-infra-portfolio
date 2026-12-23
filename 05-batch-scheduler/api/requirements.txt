@@ -3,3 +3,4 @@ uvicorn[standard]==0.32.1
 pydantic==2.10.2
 python-multipart==0.0.17
 httpx==0.28.0
+PyJWT[crypto]==2.10.1

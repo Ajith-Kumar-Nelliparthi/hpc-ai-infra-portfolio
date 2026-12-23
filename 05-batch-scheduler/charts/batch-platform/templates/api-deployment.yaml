@@ -28,6 +28,11 @@ spec:
               value: {{ .Values.slurm.restVersion | quote }}
             - name: SLURM_JWT_FILE
               value: "/var/run/secrets/slurm/{{ .Values.slurm.jwtSecretKey }}"
+            - name: API_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: neuroscale-api-auth
+                  key: API_JWT_SECRET
           volumeMounts:
             - name: slurm-jwt
               mountPath: /var/run/secrets/slurm

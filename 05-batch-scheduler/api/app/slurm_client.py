@@ -1,7 +1,7 @@
 import os
 import uuid
 from pathlib import Path
-from typing import Dict, Any
+from typing import Any, Dict, Optional
 import httpx
 from .models import JobState
 
@@ -55,6 +55,8 @@ class SlurmClient:
         memory_mb: int,
         gpus: int,
         time_limit: str,
+        account: Optional[str] = None,
+        qos: Optional[str] = None,
     ) -> Dict[str, str]:
         job_uuid = str(uuid.uuid4())[:8]
 
@@ -74,6 +76,10 @@ class SlurmClient:
         }
         if gpus > 0:
             job_spec["tres_per_node"] = f"gres/gpu:{gpus}"
+        if account:
+            job_spec["account"] = account
+        if qos:
+            job_spec["qos"] = qos
 
         url = f"{self.base_url}/slurm/{self.api_version}/job/submit"
         resp = httpx.post(url, json={"job": job_spec}, headers=self._headers(), timeout=15.0)
