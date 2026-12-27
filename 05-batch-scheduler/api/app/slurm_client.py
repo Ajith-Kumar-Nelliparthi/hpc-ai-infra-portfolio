@@ -5,6 +5,16 @@ from typing import Any, Dict, Optional
 import httpx
 from .models import JobState
 
+STATE_MAP = {
+    "PENDING": JobState.PENDING,
+    "RUNNING": JobState.RUNNING,
+    "COMPLETING": JobState.RUNNING,
+    "COMPLETED": JobState.COMPLETED,
+    "FAILED": JobState.FAILED,
+    "CANCELLED": JobState.FAILED,
+    "TIMEOUT": JobState.FAILED,
+}
+
 
 class SlurmClient:
     def __init__(self):
@@ -45,6 +55,28 @@ class SlurmClient:
             m, s = (int(p) for p in parts)
             return max(1, m + (1 if s > 0 else 0))
         return max(1, int(time_limit))
+
+    @staticmethod
+    def _format_job_record(job: Dict[str, Any], source: str) -> Dict[str, Any]:
+        if "job_state" in job:
+            raw_state = job.get("job_state", ["UNKNOWN"])
+            reason = job.get("state_reason", "")
+        else:
+            state_obj = job.get("state") or {}
+            raw_state = state_obj.get("current", ["UNKNOWN"])
+            reason = state_obj.get("reason", "")
+
+        state_str = raw_state[0] if isinstance(raw_state, list) and raw_state else str(raw_state)
+
+        elapsed = (job.get("time") or {}).get("elapsed")
+        runtime = f"{elapsed}s" if isinstance(elapsed, int) else None
+
+        return {
+            "state": STATE_MAP.get(state_str, JobState.UNKNOWN),
+            "runtime": runtime,
+            "node": job.get("nodes") or None,
+            "raw": f"[{source}] {state_str} ({reason})".strip(),
+        }
 
     def submit(
         self,
@@ -97,32 +129,20 @@ class SlurmClient:
         }
 
     def get_status(self, slurm_job_id: str) -> Dict[str, Any]:
-        url = f"{self.base_url}/slurm/{self.api_version}/job/{slurm_job_id}"
-        resp = httpx.get(url, headers=self._headers(), timeout=10.0)
-        if resp.status_code >= 400:
-            return {"state": JobState.UNKNOWN, "runtime": None, "node": None, "raw": resp.text}
+        # 1. Try live slurmctld state first
+        slurm_url = f"{self.base_url}/slurm/{self.api_version}/job/{slurm_job_id}"
+        resp = httpx.get(slurm_url, headers=self._headers(), timeout=10.0)
+        if resp.status_code < 400:
+            jobs = resp.json().get("jobs") or []
+            if jobs:
+                return self._format_job_record(jobs[0], source="slurm")
 
-        data = resp.json()
-        jobs = data.get("jobs") or []
-        if not jobs:
-            return {"state": JobState.UNKNOWN, "runtime": None, "node": None, "raw": str(data)}
+        # 2. Fallback to slurmdbd accounting DB for completed/purged jobs
+        db_url = f"{self.base_url}/slurmdb/{self.api_version}/job/{slurm_job_id}"
+        db_resp = httpx.get(db_url, headers=self._headers(), timeout=10.0)
+        if db_resp.status_code < 400:
+            db_jobs = db_resp.json().get("jobs") or []
+            if db_jobs:
+                return self._format_job_record(db_jobs[0], source="slurmdb")
 
-        job = jobs[0]
-        raw_state = job.get("job_state", ["UNKNOWN"])
-        state_str = raw_state[0] if isinstance(raw_state, list) and raw_state else str(raw_state)
-
-        state_map = {
-            "PENDING": JobState.PENDING,
-            "RUNNING": JobState.RUNNING,
-            "COMPLETING": JobState.RUNNING,
-            "COMPLETED": JobState.COMPLETED,
-            "FAILED": JobState.FAILED,
-            "CANCELLED": JobState.FAILED,
-            "TIMEOUT": JobState.FAILED,
-        }
-        return {
-            "state": state_map.get(state_str, JobState.UNKNOWN),
-            "runtime": None,
-            "node": job.get("nodes") or None,
-            "raw": f"{state_str} ({job.get('state_reason', '')})".strip(),
-        }
+        return {"state": JobState.UNKNOWN, "runtime": None, "node": None, "raw": resp.text}

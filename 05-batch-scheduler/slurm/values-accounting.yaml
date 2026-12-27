@@ -1,0 +1,26 @@
+accounting:
+  enabled: true
+  slurmdbd:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
+
+controller:
+  extraConfMap:
+    AccountingStorageEnforce: "associations,limits,qos"
+    PriorityType: "priority/multifactor"
+    PriorityWeightFairshare: "10000"
+    PriorityWeightAge: "1000"
+    PriorityWeightQOS: "5000"
+    PriorityDecayHalfLife: "7-0"
+    SchedulerType: "sched/backfill"
+
+nodesets:
+  slinky: {}
+
+partitions:
+  all:
+    enabled: true

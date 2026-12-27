@@ -144,3 +144,30 @@ def test_token_reloads_dynamically_from_mounted_secret_file(tmp_path, monkeypatc
     client.get_status("1")
 
     assert seen_tokens == ["token-v1", "token-v2"]
+
+
+def test_get_status_falls_back_to_slurmdb_when_purged_from_slurmctld(monkeypatch):
+    def fake_get(url, headers, timeout):
+        if "/slurm/" in url:
+            return httpx.Response(404, text="Job not in slurmctld memory")
+        return httpx.Response(
+            200,
+            json={
+                "jobs": [
+                    {
+                        "state": {"current": ["COMPLETED"], "reason": "None"},
+                        "nodes": "slinky-0",
+                        "time": {"elapsed": 12},
+                    }
+                ]
+            },
+        )
+
+    monkeypatch.setattr(httpx, "get", fake_get)
+
+    client = SlurmClient()
+    status = client.get_status("55")
+    assert status["state"] == JobState.COMPLETED
+    assert status["node"] == "slinky-0"
+    assert status["runtime"] == "12s"
+    assert "[slurmdb]" in status["raw"]

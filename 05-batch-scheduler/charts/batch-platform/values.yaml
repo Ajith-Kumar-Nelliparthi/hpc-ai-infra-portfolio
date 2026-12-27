@@ -4,7 +4,7 @@ appName: neuroscale-api
 
 image:
   repository: neuroscale-api
-  tag: v12
+  tag: v13
   pullPolicy: IfNotPresent
 
 service:

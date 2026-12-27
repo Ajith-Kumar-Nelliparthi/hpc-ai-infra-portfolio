@@ -9,9 +9,9 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 bearer_scheme = HTTPBearer(auto_error=False)
 
 DEFAULT_TENANT_POLICIES: Dict[str, Dict[str, Optional[Union[str, int]]]] = {
-    "team-alpha": {"account": "team-alpha", "qos": None, "rate_limit_per_min": 10},
-    "team-beta": {"account": "team-beta", "qos": None, "rate_limit_per_min": 5},
-    "default": {"account": "default", "qos": None, "rate_limit_per_min": 5},
+    "team-alpha": {"account": "team-alpha", "qos": "alpha-qos", "rate_limit_per_min": 10},
+    "team-beta": {"account": "team-beta", "qos": "beta-qos", "rate_limit_per_min": 5},
+    "default": {"account": "default", "qos": "default-qos", "rate_limit_per_min": 5},
 }
 
 

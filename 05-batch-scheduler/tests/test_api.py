@@ -52,6 +52,7 @@ def test_submit_job_maps_tenant_to_slurm_account(client, alpha_headers, monkeypa
     assert body["slurm_job_id"] == "101"
     assert "account=team-alpha" in body["message"]
     assert captured["job"]["account"] == "team-alpha"
+    assert captured["job"]["qos"] == "alpha-qos"
 
 
 def test_rate_limit_isolates_tenants_and_returns_429(client, monkeypatch):
